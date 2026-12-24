@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Loong 的个人工作台：搜索、导航、黑胶音频与网络状态一站直达。">
-    <meta name="theme-color" content="#0a0a0d">
+    <meta name="theme-color" content="#0c0c0e">
     <meta name="color-scheme" content="dark light">
 
     <meta property="og:type" content="website">
@@ -23,7 +23,7 @@
                 var root = document.documentElement;
                 root.dataset.theme = theme;
                 var meta = document.querySelector('meta[name="theme-color"]');
-                if (meta) meta.setAttribute('content', theme === 'light' ? '#f2efe9' : '#0a0a0d');
+                if (meta) meta.setAttribute('content', theme === 'light' ? '#f5f4f0' : '#0c0c0e');
             } catch (e) {}
         })();
     </script>
@@ -43,14 +43,14 @@
     <style>
         html[data-theme="dark"] body {
             margin: 0;
-            color: #f3f0e8;
-            background: #0a0a0d;
+            color: #f2f1ed;
+            background: #0c0c0e;
         }
 
         html[data-theme="light"] body {
             margin: 0;
-            color: #181715;
-            background: #f2efe9;
+            color: #15140f;
+            background: #f5f4f0;
         }
 
         #preloader {
@@ -59,12 +59,12 @@
             z-index: 9999;
             display: grid;
             place-items: center;
-            background: var(--bg, #0a0a0d);
+            background: var(--bg, #0c0c0e);
             transition: opacity 0.35s ease, visibility 0.35s ease;
         }
 
         html[data-theme="light"] #preloader {
-            background: #f2efe9;
+            background: #f5f4f0;
         }
 
         #preloader.hidden {
@@ -127,25 +127,16 @@
         </div>
     </div>
 
-    <div id="ambient-bg" class="ambient-bg" data-dayphase="day" aria-hidden="true">
-        <div class="ambient-orb orb-a"></div>
-        <div class="ambient-orb orb-b"></div>
-        <div class="ambient-orb orb-c"></div>
-        <div class="grain"></div>
-    </div>
-
-    <!-- 视口顶部渐进磨砂过渡层：让滚动卡片平滑融化在浮岛导航下方 -->
-    <div class="top-edge-blur" aria-hidden="true"></div>
 
     <header class="topbar" id="top">
         <div class="topbar-inner">
             <div class="topbar-left">
-                <a class="brand magnetic" href="#top" aria-label="回到顶部">
+                <a class="brand" href="#top" aria-label="回到顶部">
                     <span class="brand-led" aria-hidden="true"></span>
                     <span class="brand-name">LOONG</span>
                 </a>
 
-                <button id="weather-btn" class="weather-pill magnetic" type="button" title="点击刷新天气" aria-label="刷新当前天气">
+                <button id="weather-btn" class="weather-pill" type="button" title="点击刷新天气" aria-label="刷新当前天气">
                     <svg class="ui-icon weather-pin" aria-hidden="true"><use href="#ic-pin"></use></svg>
                     <span id="weather-status">正在定位天气...</span>
                     <svg class="ui-icon weather-sync" aria-hidden="true"><use href="#ic-refresh"></use></svg>
@@ -153,16 +144,16 @@
             </div>
 
             <div class="topbar-actions">
-                <button id="sound-toggle" class="dock-btn icon-only magnetic" type="button" aria-label="切换微交互音效" aria-pressed="true" title="开关微交互音效">
+                <button id="sound-toggle" class="dock-btn icon-only" type="button" aria-label="切换微交互音效" aria-pressed="true" title="开关微交互音效">
                     <span class="sound-bars" aria-hidden="true"><i></i><i></i><i></i></span>
                 </button>
 
-                <button id="theme-toggle" class="dock-btn icon-only magnetic" type="button" aria-label="切换明暗主题" title="切换明暗主题">
+                <button id="theme-toggle" class="dock-btn icon-only" type="button" aria-label="切换明暗主题" title="切换明暗主题">
                     <svg class="ui-icon theme-icon-sun" aria-hidden="true"><use href="#ic-sun"></use></svg>
                     <svg class="ui-icon theme-icon-moon" aria-hidden="true"><use href="#ic-moon"></use></svg>
                 </button>
 
-                <a href="https://github.com/loong2004/my-nav-page" target="_blank" rel="noopener noreferrer" class="dock-btn github-star-btn magnetic" title="在 GitHub 查看源码并 Star">
+                <a href="https://github.com/loong2004/my-nav-page" target="_blank" rel="noopener noreferrer" class="dock-btn github-star-btn" title="在 GitHub 查看源码并 Star">
                     <svg class="ui-icon" aria-hidden="true"><use href="#ic-github"></use></svg>
                     <span class="star-label">GitHub</span>
                     <span class="star-divider" aria-hidden="true"></span>
@@ -170,11 +161,11 @@
                     <span id="github-star-count" class="star-count">SYNC</span>
                 </a>
 
-                <a href="https://t.me/loong2004" target="_blank" rel="noopener noreferrer" class="dock-btn icon-only magnetic" aria-label="Telegram" title="Telegram">
+                <a href="https://t.me/loong2004" target="_blank" rel="noopener noreferrer" class="dock-btn icon-only" aria-label="Telegram" title="Telegram">
                     <svg class="ui-icon" aria-hidden="true"><use href="#ic-telegram"></use></svg>
                 </a>
 
-                <a href="mailto:admin@885123.xyz" class="dock-btn icon-only magnetic" aria-label="发送邮件" title="Email">
+                <a href="mailto:admin@885123.xyz" class="dock-btn icon-only" aria-label="发送邮件" title="Email">
                     <svg class="ui-icon" aria-hidden="true"><use href="#ic-mail"></use></svg>
                 </a>
             </div>
@@ -184,12 +175,9 @@
     <main class="container bento-desk">
         <!-- Row 1: Hero Omnibar (8 cols) + Chrono & Solar Dial (4 cols) -->
         <section class="bento-card bento-hero" aria-labelledby="hero-title">
-            <!-- 独立玻璃背板层，避免形成 Backdrop Root 阻断下拉面板跨卡片折射 -->
-            <div class="card-glass" aria-hidden="true"></div>
-
             <div class="hero-header">
                 <div class="hero-identity">
-                    <div class="hero-avatar-frame magnetic">
+                    <div class="hero-avatar-frame">
                         <img src="./avatar.jpg" alt="Loong 的头像" width="72" height="72">
                         <span class="hero-presence" aria-hidden="true"></span>
                     </div>
@@ -301,13 +289,6 @@
         <!-- Row 2: 3 Tactile 3D Portal Cards -->
         <section class="portal-row" aria-label="快捷入口">
             <a href="https://monki.de5.net" target="_blank" rel="noopener noreferrer" class="bento-card portal-card" data-portal-url="https://monki.de5.net">
-                <div class="portal-glare" aria-hidden="true"></div>
-                <svg class="portal-art art-blog" viewBox="0 0 120 120" aria-hidden="true">
-                    <rect x="24" y="22" width="72" height="10" rx="5"></rect>
-                    <rect x="24" y="44" width="54" height="8" rx="4"></rect>
-                    <rect x="24" y="64" width="66" height="8" rx="4"></rect>
-                    <rect x="24" y="84" width="40" height="8" rx="4"></rect>
-                </svg>
                 <div class="portal-top">
                     <span class="portal-url">monki.de5.net</span>
                     <span class="portal-ping" data-ping-status="pending">
@@ -325,15 +306,6 @@
             </a>
 
             <a href="https://pic.soomin.de5.net" target="_blank" rel="noopener noreferrer" class="bento-card portal-card" data-portal-url="https://pic.soomin.de5.net">
-                <div class="portal-glare" aria-hidden="true"></div>
-                <svg class="portal-art art-pic" viewBox="0 0 120 120" aria-hidden="true">
-                    <circle cx="60" cy="60" r="38" fill="none" stroke-width="2"></circle>
-                    <circle cx="60" cy="60" r="18" fill="none" stroke-width="2"></circle>
-                    <line x1="60" y1="14" x2="60" y2="34" stroke-width="2"></line>
-                    <line x1="60" y1="86" x2="60" y2="106" stroke-width="2"></line>
-                    <line x1="14" y1="60" x2="34" y2="60" stroke-width="2"></line>
-                    <line x1="86" y1="60" x2="106" y2="60" stroke-width="2"></line>
-                </svg>
                 <div class="portal-top">
                     <span class="portal-url">pic.soomin.de5.net</span>
                     <span class="portal-ping" data-ping-status="pending">
@@ -351,12 +323,6 @@
             </a>
 
             <a href="https://news.885123.xyz" target="_blank" rel="noopener noreferrer" class="bento-card portal-card" data-portal-url="https://news.885123.xyz">
-                <div class="portal-glare" aria-hidden="true"></div>
-                <svg class="portal-art art-news" viewBox="0 0 120 120" aria-hidden="true">
-                    <circle cx="60" cy="60" r="12"></circle>
-                    <circle class="pulse-ring r1" cx="60" cy="60" r="26" fill="none" stroke-width="2"></circle>
-                    <circle class="pulse-ring r2" cx="60" cy="60" r="42" fill="none" stroke-width="1.5"></circle>
-                </svg>
                 <div class="portal-top">
                     <span class="portal-url">news.885123.xyz</span>
                     <span class="portal-ping" data-ping-status="pending">

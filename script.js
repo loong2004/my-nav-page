@@ -232,7 +232,7 @@ const ThemeSystem = (() => {
         root.dataset.theme = theme;
         writeStorage(KEY, theme);
         const meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute('content', theme === 'light' ? '#f2efe9' : '#0a0a0d');
+        if (meta) meta.setAttribute('content', theme === 'light' ? '#f5f4f0' : '#0c0c0e');
     }
 
     function toggle(originEvent) {
@@ -302,127 +302,14 @@ const ThemeSystem = (() => {
 })();
 
 // ==========================================================
-// 2. 顶部磨砂随滚切换 + 环境光场 + 聚光边框 + 3D 卡片 + 磁性悬停
+// 2. 顶栏随滚动状态
 // ==========================================================
 function initSpatialInteractions() {
-    const ambient = document.getElementById('ambient-bg');
-    const desk = document.querySelector('.bento-desk');
-    const cards = Array.from(document.querySelectorAll('.bento-card'));
-
-    // 滚动超过 10px 时激活顶部渐进磨砂层与液态玻璃顶栏折射
     function syncScrolledState() {
-        document.body.classList.toggle('is-scrolled', window.scrollY > 10);
+        document.body.classList.toggle('is-scrolled', window.scrollY > 4);
     }
     syncScrolledState();
     window.addEventListener('scroll', syncScrolledState, { passive: true });
-
-    let targetX = 0;
-    let targetY = 0;
-    let curX = 0;
-    let curY = 0;
-    let ambRaf = null;
-
-    function tickAmbient() {
-        curX += (targetX - curX) * 0.08;
-        curY += (targetY - curY) * 0.08;
-        if (ambient) {
-            ambient.style.setProperty('--amb-x', `${curX.toFixed(2)}px`);
-            ambient.style.setProperty('--amb-y', `${curY.toFixed(2)}px`);
-        }
-        if (Math.abs(targetX - curX) > 0.08 || Math.abs(targetY - curY) > 0.08) {
-            ambRaf = requestAnimationFrame(tickAmbient);
-        } else {
-            ambRaf = null;
-        }
-    }
-
-    let pointerX = -9999;
-    let pointerY = -9999;
-    let spotRaf = null;
-
-    function updateSpotlights() {
-        spotRaf = null;
-        if (desk) desk.classList.add('has-pointer');
-        cards.forEach(card => {
-            const rect = card.getBoundingClientRect();
-            card.style.setProperty('--mx', `${(pointerX - rect.left).toFixed(1)}px`);
-            card.style.setProperty('--my', `${(pointerY - rect.top).toFixed(1)}px`);
-        });
-    }
-
-    document.addEventListener('pointermove', e => {
-        if (!hoverCapable.matches || reducedMotion.matches || document.hidden) return;
-        pointerX = e.clientX;
-        pointerY = e.clientY;
-        if (!spotRaf) spotRaf = requestAnimationFrame(updateSpotlights);
-
-        if (ambient) {
-            targetX = ((e.clientX / window.innerWidth) - 0.5) * 44;
-            targetY = ((e.clientY / window.innerHeight) - 0.5) * 36;
-            if (!ambRaf) ambRaf = requestAnimationFrame(tickAmbient);
-        }
-    }, { passive: true });
-
-    document.addEventListener('pointerleave', () => {
-        if (desk) desk.classList.remove('has-pointer');
-    });
-
-    // 3D Portal 卡片倾角 + 高光折射
-    document.querySelectorAll('.portal-card').forEach(card => {
-        let tiltRaf = null;
-        let lastEvent = null;
-
-        function applyTilt() {
-            tiltRaf = null;
-            if (!lastEvent) return;
-            const rect = card.getBoundingClientRect();
-            const px = (lastEvent.clientX - rect.left) / rect.width;
-            const py = (lastEvent.clientY - rect.top) / rect.height;
-            const rx = (0.5 - py) * 9;
-            const ry = (px - 0.5) * 9;
-            card.classList.add('is-tilting');
-            card.style.setProperty('--rx', `${rx.toFixed(2)}deg`);
-            card.style.setProperty('--ry', `${ry.toFixed(2)}deg`);
-            card.style.setProperty('--ps', '1.012');
-            card.style.setProperty('--gx', `${(px * 100).toFixed(1)}%`);
-            card.style.setProperty('--gy', `${(py * 100).toFixed(1)}%`);
-        }
-
-        card.addEventListener('pointermove', e => {
-            if (!hoverCapable.matches || reducedMotion.matches) return;
-            lastEvent = e;
-            if (!tiltRaf) tiltRaf = requestAnimationFrame(applyTilt);
-        }, { passive: true });
-
-        card.addEventListener('pointerleave', () => {
-            lastEvent = null;
-            if (tiltRaf) {
-                cancelAnimationFrame(tiltRaf);
-                tiltRaf = null;
-            }
-            card.classList.remove('is-tilting');
-            card.style.setProperty('--rx', '0deg');
-            card.style.setProperty('--ry', '0deg');
-            card.style.setProperty('--ps', '1');
-        });
-    });
-
-    // 磁性悬停按钮
-    document.querySelectorAll('.magnetic').forEach(el => {
-        el.addEventListener('pointermove', e => {
-            if (!hoverCapable.matches || reducedMotion.matches) return;
-            const rect = el.getBoundingClientRect();
-            const dx = ((e.clientX - rect.left) / rect.width - 0.5) * 10;
-            const dy = ((e.clientY - rect.top) / rect.height - 0.5) * 8;
-            el.style.setProperty('--mag-x', `${Math.max(-6, Math.min(6, dx)).toFixed(1)}px`);
-            el.style.setProperty('--mag-y', `${Math.max(-5, Math.min(5, dy)).toFixed(1)}px`);
-        }, { passive: true });
-
-        el.addEventListener('pointerleave', () => {
-            el.style.setProperty('--mag-x', '0px');
-            el.style.setProperty('--mag-y', '0px');
-        });
-    });
 }
 
 // ==========================================================
@@ -1022,7 +909,6 @@ function initChronoAndSolar() {
     const clockLed = document.getElementById('clock');
     const reels = Array.from(document.querySelectorAll('#clock-reels .reel'));
     const greetingEl = document.getElementById('greeting');
-    const ambientBg = document.getElementById('ambient-bg');
 
     const solarDial = document.getElementById('solar-dial');
     const solarFull = document.getElementById('solar-track-full');
@@ -1212,7 +1098,6 @@ function initChronoAndSolar() {
         }
 
         if (greetingEl) greetingEl.textContent = greeting;
-        if (ambientBg) ambientBg.dataset.dayphase = phase;
 
         updateReadout(now);
     }
@@ -1496,8 +1381,6 @@ function initNeonPlayer() {
     const PREFS_KEY = 'neon_player_prefs';
 
     root.innerHTML = `
-        <img class="np-aura" src="./avatar.jpg" alt="" aria-hidden="true">
-
         <div class="np-head">
             <span class="np-kicker">
                 <span class="np-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
@@ -1569,7 +1452,6 @@ function initNeonPlayer() {
 
     const $ = sel => root.querySelector(sel);
     const els = {
-        aura: $('.np-aura'),
         status: $('.np-status'),
         index: $('.np-index'),
         shuffle: $('.np-shuffle'),
@@ -1886,7 +1768,6 @@ function initNeonPlayer() {
         audio.src = track.url;
         const coverSrc = track.pic || './avatar.jpg';
         els.cover.src = coverSrc;
-        if (els.aura) els.aura.src = coverSrc;
         if (island.cover) island.cover.src = coverSrc;
 
         els.titleText.textContent = track.name;
@@ -2161,7 +2042,6 @@ function initNeonPlayer() {
 
     els.cover.addEventListener('error', () => {
         if (!els.cover.src.endsWith('avatar.jpg')) els.cover.src = './avatar.jpg';
-        if (els.aura && !els.aura.src.endsWith('avatar.jpg')) els.aura.src = './avatar.jpg';
         if (island.cover && !island.cover.src.endsWith('avatar.jpg')) island.cover.src = './avatar.jpg';
     });
 
