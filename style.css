@@ -279,31 +279,6 @@ body.is-scrolled .topbar {
     font-size: 15px;
 }
 
-.sound-bars {
-    display: inline-flex;
-    align-items: flex-end;
-    gap: 2px;
-    height: 12px;
-}
-
-.sound-bars i {
-    width: 2px;
-    height: 100%;
-    border-radius: 1px;
-    background: var(--accent);
-    transition: height 0.2s ease, opacity 0.2s ease, background-color 0.2s ease;
-}
-
-.sound-bars i:nth-child(1) { height: 55%; }
-.sound-bars i:nth-child(2) { height: 100%; }
-.sound-bars i:nth-child(3) { height: 70%; }
-
-#sound-toggle.is-muted .sound-bars i {
-    height: 25%;
-    opacity: 0.45;
-    background: var(--text-3);
-}
-
 .ui-icon.theme-icon-moon { display: none; }
 [data-theme="light"] .ui-icon.theme-icon-sun { display: none; }
 [data-theme="light"] .ui-icon.theme-icon-moon { display: inline-block; }

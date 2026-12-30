@@ -120,108 +120,6 @@ function moveLiquidGlider(gliderEl, activeTab, animate = true) {
 }
 
 // ==========================================================
-// 0. Web Audio 微交互音效合成器（零外部音频文件）
-// ==========================================================
-const SoundEngine = (() => {
-    const KEY = 'atelier_sound';
-    let enabled = readStorage(KEY, 'true') !== 'false';
-    let ctx = null;
-    let lastTickAt = 0;
-
-    function getCtx() {
-        if (!enabled) return null;
-        if (!ctx) {
-            const Ctor = window.AudioContext || window.webkitAudioContext;
-            if (!Ctor) return null;
-            ctx = new Ctor();
-        }
-        if (ctx.state === 'suspended') {
-            ctx.resume().catch(() => {});
-        }
-        return ctx;
-    }
-
-    function syncButton() {
-        const btn = document.getElementById('sound-toggle');
-        if (!btn) return;
-        btn.classList.toggle('is-muted', !enabled);
-        btn.setAttribute('aria-pressed', String(enabled));
-        btn.title = enabled ? '微交互音效：开（点击静音）' : '微交互音效：关（点击开启）';
-    }
-
-    function tick(freq = 1150, dur = 0.016) {
-        const nowMs = performance.now();
-        if (nowMs - lastTickAt < 38) return;
-        lastTickAt = nowMs;
-        const c = getCtx();
-        if (!c) return;
-        const t = c.currentTime;
-        const osc = c.createOscillator();
-        const gain = c.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(freq, t);
-        osc.frequency.exponentialRampToValueAtTime(freq * 0.65, t + dur);
-        gain.gain.setValueAtTime(0.028, t);
-        gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-        osc.connect(gain);
-        gain.connect(c.destination);
-        osc.start(t);
-        osc.stop(t + dur + 0.005);
-    }
-
-    function click(up = true) {
-        const c = getCtx();
-        if (!c) return;
-        const t = c.currentTime;
-        const osc = c.createOscillator();
-        const gain = c.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(up ? 540 : 420, t);
-        osc.frequency.exponentialRampToValueAtTime(up ? 760 : 280, t + 0.026);
-        gain.gain.setValueAtTime(0.036, t);
-        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
-        osc.connect(gain);
-        gain.connect(c.destination);
-        osc.start(t);
-        osc.stop(t + 0.035);
-    }
-
-    function chime() {
-        const c = getCtx();
-        if (!c) return;
-        const t = c.currentTime;
-        [523.25, 783.99].forEach((freq, i) => {
-            const osc = c.createOscillator();
-            const gain = c.createGain();
-            const start = t + i * 0.055;
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(freq, start);
-            gain.gain.setValueAtTime(0.032, start);
-            gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.16);
-            osc.connect(gain);
-            gain.connect(c.destination);
-            osc.start(start);
-            osc.stop(start + 0.17);
-        });
-    }
-
-    function toggle() {
-        enabled = !enabled;
-        writeStorage(KEY, String(enabled));
-        syncButton();
-        if (enabled) chime();
-    }
-
-    function init() {
-        syncButton();
-        const btn = document.getElementById('sound-toggle');
-        if (btn) btn.addEventListener('click', toggle);
-    }
-
-    return { init, toggle, tick, click, chime, isEnabled: () => enabled };
-})();
-
-// ==========================================================
 // 1. 双主题切换（支持 View Transitions 圆形揭幕动画）
 // ==========================================================
 const ThemeSystem = (() => {
@@ -238,7 +136,6 @@ const ThemeSystem = (() => {
     function toggle(originEvent) {
         const current = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
         const next = current === 'light' ? 'dark' : 'light';
-        SoundEngine.click(next === 'light');
 
         const toggleBtn = document.getElementById('theme-toggle');
         let x = window.innerWidth / 2;
@@ -492,7 +389,6 @@ function getCommands() {
         { cmd: '/play', title: '播放 / 暂停音乐', sub: '控制黑胶唱机状态', icon: 'disc', shortcut: '', run: () => deskActions.togglePlay() },
         { cmd: '/next', title: '切换下一首歌', sub: '从歌单随机或顺序切歌', icon: 'next', shortcut: '', run: () => deskActions.nextTrack() },
         { cmd: '/theme', title: '切换曜石 / 云石主题', sub: '圆形扩散切换深浅色界面', icon: 'theme', shortcut: '', run: e => ThemeSystem.toggle(e) },
-        { cmd: '/sound', title: '开启 / 关闭微交互音效', sub: 'Web Audio 机械按键声效', icon: 'volume', shortcut: '', run: () => SoundEngine.toggle() },
         { cmd: '/quote', title: '换一句一言语录', sub: '重新获取随机语录', icon: 'refresh', shortcut: '', run: () => deskActions.refreshQuote() },
         { cmd: '/ping', title: '重新探测全部节点与入口', sub: '刷新网络状态及快捷入口延迟', icon: 'radar', shortcut: '', run: () => { deskActions.rescanNetwork(); deskActions.rescanPortals(); } }
     ];
@@ -554,7 +450,6 @@ function initSearchAndCommands() {
     function cycleEngine(step) {
         const idx = ENGINE_KEYS.indexOf(currentEngine);
         const nextIdx = (idx + step + ENGINE_KEYS.length) % ENGINE_KEYS.length;
-        SoundEngine.tick(960, 0.016);
         selectEngine(ENGINE_KEYS[nextIdx], false, true);
     }
 
@@ -580,7 +475,6 @@ function initSearchAndCommands() {
                 kbd: '复制',
                 run: () => {
                     copyText(math.raw);
-                    SoundEngine.chime();
                     const row = dropdown.querySelector('.omni-item.is-math .omni-item-sub');
                     if (row) row.textContent = '✓ 已复制到剪贴板';
                 }
@@ -599,7 +493,6 @@ function initSearchAndCommands() {
                         icon: c.icon,
                         kbd: c.shortcut || '执行',
                         run: e => {
-                            SoundEngine.chime();
                             c.run(e);
                             if (searchInput) { searchInput.value = ''; syncClearBtn(); }
                             setDropdownVisible(false);
@@ -631,7 +524,6 @@ function initSearchAndCommands() {
                         icon: c.icon,
                         kbd: c.shortcut || '',
                         run: e => {
-                            SoundEngine.chime();
                             c.run(e);
                             setDropdownVisible(false);
                         }
@@ -738,7 +630,6 @@ function initSearchAndCommands() {
         searchInput.select();
         replayAnimation(searchBox, 'is-summoned');
         renderDropdown(showCommands);
-        SoundEngine.click(true);
     }
 
     function executeSearch(customQuery) {
@@ -750,7 +641,6 @@ function initSearchAndCommands() {
 
         const matchedCmd = getCommands().find(c => c.cmd === query.toLowerCase());
         if (matchedCmd) {
-            SoundEngine.chime();
             matchedCmd.run();
             if (searchInput) { searchInput.value = ''; syncClearBtn(); }
             setDropdownVisible(false);
@@ -760,14 +650,12 @@ function initSearchAndCommands() {
         const math = evaluateMath(query);
         if (math && omniActiveIndex <= 0) {
             copyText(math.raw);
-            SoundEngine.chime();
             renderDropdown();
             const sub = dropdown && dropdown.querySelector('.omni-item.is-math .omni-item-sub');
             if (sub) sub.textContent = '✓ 已复制到剪贴板';
             return;
         }
 
-        SoundEngine.click(true);
         pushRecent(query);
         setDropdownVisible(false);
         window.open(searchEngines[currentEngine].url + encodeURIComponent(query), '_blank', 'noopener');
@@ -775,7 +663,6 @@ function initSearchAndCommands() {
 
     engineTabs.forEach(tab => {
         tab.addEventListener('click', () => {
-            SoundEngine.tick(1040, 0.016);
             selectEngine(tab.dataset.engine, true, true);
         });
     });
@@ -890,7 +777,6 @@ function initSearchAndCommands() {
             };
             if (portals[e.key]) {
                 e.preventDefault();
-                SoundEngine.chime();
                 window.open(portals[e.key], '_blank', 'noopener');
             }
         }
@@ -942,7 +828,6 @@ function initChronoAndSolar() {
     }
 
     function toggleClockMode() {
-        SoundEngine.click(true);
         const curr = clockCard && clockCard.dataset.clockMode === 'led' ? 'led' : 'reel';
         setClockMode(curr === 'led' ? 'reel' : 'led');
     }
@@ -1155,7 +1040,6 @@ function initHitokoto() {
 
     if (refreshBtn) {
         refreshBtn.addEventListener('click', () => {
-            SoundEngine.click(true);
             loadQuote(true);
         });
     }
@@ -1163,7 +1047,6 @@ function initHitokoto() {
     if (copyBtn) {
         copyBtn.addEventListener('click', () => {
             copyText(quoteEl.textContent || '');
-            SoundEngine.chime();
             const icon = copyBtn.querySelector('svg');
             copyBtn.classList.add('is-done');
             copyBtn.title = '已复制';
@@ -1274,7 +1157,6 @@ function initWeather() {
 
     if (weatherBtn) {
         weatherBtn.addEventListener('click', () => {
-            SoundEngine.click(true);
             fetchWeather(true);
         });
     }
@@ -1813,7 +1695,6 @@ function initNeonPlayer() {
     }
 
     function togglePlay() {
-        SoundEngine.click(audio.paused);
         if (audio.paused) play();
         else pause();
     }
@@ -1830,7 +1711,6 @@ function initNeonPlayer() {
 
     function next() {
         if (!tracks.length) return;
-        SoundEngine.tick(1280, 0.018);
         playHistory.push(index);
         if (playHistory.length > 100) playHistory.shift();
         loadTrack(pickNextIndex(), true);
@@ -1838,7 +1718,6 @@ function initNeonPlayer() {
 
     function prev() {
         if (!tracks.length) return;
-        SoundEngine.tick(980, 0.018);
         if (audio.currentTime > 3) {
             audio.currentTime = 0;
             return;
@@ -1923,11 +1802,9 @@ function initNeonPlayer() {
     els.next.addEventListener('click', next);
     els.prev.addEventListener('click', prev);
     els.shuffle.addEventListener('click', () => {
-        SoundEngine.click(true);
         setShuffle(!prefs.shuffle);
     });
     els.listToggle.addEventListener('click', () => {
-        SoundEngine.click(true);
         setListOpen(!root.classList.contains('is-list-open'));
     });
     els.drawerClose.addEventListener('click', () => setListOpen(false));
@@ -1936,7 +1813,6 @@ function initNeonPlayer() {
         btn.addEventListener('click', () => {
             const t = parseFloat(btn.dataset.time);
             if (!Number.isFinite(t)) return;
-            SoundEngine.tick(1320, 0.016);
             audio.currentTime = Math.max(0, t);
             if (audio.paused) play();
         });
@@ -2007,7 +1883,6 @@ function initNeonPlayer() {
     if (island.next) island.next.addEventListener('click', next);
     if (island.jump) {
         island.jump.addEventListener('click', () => {
-            SoundEngine.click(true);
             root.scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth', block: 'center' });
         });
     }
@@ -2220,7 +2095,6 @@ function initContributions() {
             if (key !== lastHoverKey) {
                 lastHoverKey = key;
                 const lv = Number(hovered.dataset.l) || 0;
-                SoundEngine.tick(960 + lv * 130, 0.014);
             }
             const stageRect = box.querySelector('.contrib-stage').getBoundingClientRect();
             const relX = Math.max(88, Math.min(stageRect.width - 88, e.clientX - stageRect.left));
@@ -2237,7 +2111,6 @@ function initContributions() {
     const swatches = Array.from(box.querySelectorAll('.legend-swatch'));
     swatches.forEach(btn => {
         btn.addEventListener('click', () => {
-            SoundEngine.click(true);
             const level = btn.dataset.filter;
             const isSame = box.dataset.filterLevel === level;
             if (isSame) {
@@ -2544,7 +2417,6 @@ function startLatencyTest() {
 
             if (card) {
                 card.addEventListener('click', () => {
-                    SoundEngine.tick(1120, 0.016);
                     probeSiteOnce(site);
                 });
             }
@@ -2590,14 +2462,12 @@ function startLatencyTest() {
 
     filterTabs.forEach(tab => {
         tab.addEventListener('click', () => {
-            SoundEngine.click(true);
             applyRegionFilter(tab.dataset.region || 'all', true);
         });
     });
 
     if (rescanBtn) {
         rescanBtn.addEventListener('click', () => {
-            SoundEngine.click(true);
             rescanAll();
         });
     }
@@ -2617,7 +2487,6 @@ function startLatencyTest() {
             if (!e.matches) setNetworkCollapsed(false);
         });
         networkToggle.addEventListener('click', () => {
-            SoundEngine.click(true);
             setNetworkCollapsed(!networkSection.classList.contains('is-collapsed'));
         });
     }
@@ -2693,7 +2562,6 @@ if (document.readyState === 'loading') {
 window.addEventListener('load', dismissPreloader);
 
 function boot() {
-    SoundEngine.init();
     ThemeSystem.init();
     initSpatialInteractions();
     initSearchAndCommands();
