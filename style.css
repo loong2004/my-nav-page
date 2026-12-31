@@ -45,9 +45,6 @@
     --radius-md: 12px;
     --radius-sm: 8px;
     --ease: cubic-bezier(0.22, 1, 0.36, 1);
-
-    --sleepy-track: #222328;
-    --sleepy-face: #eef1f6;
 }
 
 [data-theme="light"] {
@@ -78,9 +75,6 @@
     --matrix-2: rgba(47, 75, 224, 0.48);
     --matrix-3: rgba(47, 75, 224, 0.74);
     --matrix-4: #2f4be0;
-
-    --sleepy-track: #dfddd6;
-    --sleepy-face: #ffffff;
 }
 
 @font-face {
@@ -89,15 +83,78 @@
     font-display: swap;
 }
 
-/* ---------- 全页平滑主题过渡（与盖被子动效同步 300ms） ---------- */
-html[data-theme-transition],
-html[data-theme-transition] body,
-html[data-theme-transition] :not(#theme-toggle):not(#theme-toggle *):not(.reel-strip):not(.engine-glider):not(.net-glider),
-html[data-theme-transition] :not(#theme-toggle):not(#theme-toggle *)::before,
-html[data-theme-transition] :not(#theme-toggle):not(#theme-toggle *)::after {
+/* ---------- 柔化羽化光影主题切换（与钻被窝弹簧动效同步） ---------- */
+@property --vt-r {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+
+[data-theme-transition] #theme-toggle {
+    view-transition-name: sleepy-toggle;
+}
+
+::view-transition-group(sleepy-toggle) {
+    z-index: 10000;
+    animation: none;
+}
+
+::view-transition-old(sleepy-toggle) {
+    display: none;
+}
+
+::view-transition-new(sleepy-toggle) {
+    animation: none;
+    mix-blend-mode: normal;
+}
+
+[data-theme-transition]::view-transition-old(root),
+[data-theme-transition]::view-transition-new(root) {
+    mix-blend-mode: normal;
+}
+
+[data-theme-transition]::view-transition-old(root) {
+    z-index: 1;
+    transform-origin: var(--vt-x, 50%) var(--vt-y, 30px);
+    animation: vt-old-recede 0.62s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+[data-theme-transition]::view-transition-new(root) {
+    z-index: 9999;
+    -webkit-mask-image: radial-gradient(
+        circle at var(--vt-x, 50%) var(--vt-y, 30px),
+        #000 calc(var(--vt-r) - 260px),
+        rgba(0, 0, 0, 0.72) calc(var(--vt-r) - 165px),
+        rgba(0, 0, 0, 0.26) calc(var(--vt-r) - 72px),
+        transparent var(--vt-r)
+    );
+    mask-image: radial-gradient(
+        circle at var(--vt-x, 50%) var(--vt-y, 30px),
+        #000 calc(var(--vt-r) - 260px),
+        rgba(0, 0, 0, 0.72) calc(var(--vt-r) - 165px),
+        rgba(0, 0, 0, 0.26) calc(var(--vt-r) - 72px),
+        transparent var(--vt-r)
+    );
+    animation: vt-wave-reveal 0.62s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+@keyframes vt-wave-reveal {
+    from { --vt-r: 0px; }
+    to { --vt-r: var(--vt-end, 2200px); }
+}
+
+@keyframes vt-old-recede {
+    from { opacity: 1; transform: scale(1); }
+    to { opacity: 0.86; transform: scale(0.994); }
+}
+
+/* 不支持 View Transitions 或偏好减弱动态时的柔和渐变回退 */
+html[data-theme-fallback],
+html[data-theme-fallback] body,
+html[data-theme-fallback] :not(#theme-toggle):not(#theme-toggle *):not(.reel-strip):not(.engine-glider):not(.net-glider) {
     transition-property: background-color, border-color, color, fill, stroke, stop-color, box-shadow;
-    transition-duration: 0.3s;
-    transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+    transition-duration: 0.48s;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 /* ---------- 基础 ---------- */
@@ -289,20 +346,22 @@ body.is-scrolled .topbar {
     font-size: 15px;
 }
 
-/* ---------- 钻被窝主题切换开关 ---------- */
+/* ---------- 钻被窝主题切换开关（240Hz 弹簧物理） ---------- */
 .sleepy-toggle {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 64px;
-    height: 34px;
-    padding: 0;
+    width: 73px;
+    height: 44px;
+    margin: -4px;
+    padding: 4px;
     border: 0;
     border-radius: 999px;
     background: transparent;
     cursor: pointer;
     flex: none;
     -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
 }
 
 .sleepy-svg {
@@ -310,11 +369,7 @@ body.is-scrolled .topbar {
     width: 100%;
     height: 100%;
     overflow: visible;
-}
-
-.sleepy-track {
-    fill: var(--sleepy-track);
-    transition: fill 0.3s cubic-bezier(0.23, 1, 0.32, 1);
+    will-change: transform;
 }
 
 .sleepy-rim {
@@ -327,130 +382,6 @@ body.is-scrolled .topbar {
     .sleepy-toggle:hover .sleepy-rim {
         stroke: var(--border-strong);
     }
-}
-
-.sleepy-head-shadow { fill: rgba(0, 0, 0, 0.13); }
-
-.sleepy-head,
-.sleepy-lid {
-    fill: var(--sleepy-face);
-    transition: fill 0.3s cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-.sleepy-pupil { fill: #151619; }
-
-.sleepy-arc {
-    fill: none;
-    stroke: #151619;
-    stroke-width: 2.1;
-    stroke-linecap: round;
-}
-
-.sleepy-blanket-body { fill: #2868fc; }
-.sleepy-blanket-cuff { fill: #8eb4ff; }
-
-.sleepy-eyes {
-    transition: transform 0.18s cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-.sleepy-ball,
-.sleepy-eye-open,
-.sleepy-arc {
-    transform-origin: 0 0;
-}
-
-/* 浅色模式（清醒 / 刚醒迷糊） */
-[data-theme="light"] .sleepy-ball-mover {
-    transform: translate3d(17px, 17px, 0);
-    transition: transform 0.3s cubic-bezier(0.23, 1, 0.32, 1) 0.03s;
-}
-
-[data-theme="light"] .sleepy-ball {
-    transform: rotate(0deg);
-    transition: transform 0.3s cubic-bezier(0.23, 1, 0.32, 1) 0.03s;
-}
-
-[data-theme="light"] .sleepy-blanket {
-    transform: translate3d(-46px, 0, 0);
-    transition: transform 0.28s cubic-bezier(0.23, 1, 0.32, 1) 0.02s;
-}
-
-[data-theme="light"] .sleepy-eye-open {
-    opacity: 1;
-    transform: scaleY(1);
-}
-
-[data-theme="light"] .sleepy-arc {
-    opacity: 0;
-    transform: scaleY(0.45);
-}
-
-[data-theme="light"] .sleepy-eye-r .sleepy-eye-open,
-[data-theme="light"] .sleepy-eye-r .sleepy-arc {
-    transition: transform 0.13s cubic-bezier(0.23, 1, 0.32, 1) 0s, opacity 0.11s ease 0s;
-}
-
-[data-theme="light"] .sleepy-eye-l .sleepy-eye-open,
-[data-theme="light"] .sleepy-eye-l .sleepy-arc {
-    transition: transform 0.13s cubic-bezier(0.23, 1, 0.32, 1) 0.045s, opacity 0.11s ease 0.045s;
-}
-
-[data-theme="light"] .sleepy-lid {
-    transform: translate3d(0, -7px, 0);
-}
-
-[data-theme="light"] .sleepy-eye-l .sleepy-lid {
-    transition: fill 0.3s cubic-bezier(0.23, 1, 0.32, 1), transform 0.18s cubic-bezier(0.23, 1, 0.32, 1) 0s;
-}
-
-[data-theme="light"] .sleepy-eye-r .sleepy-lid {
-    transition: fill 0.3s cubic-bezier(0.23, 1, 0.32, 1), transform 0.18s cubic-bezier(0.23, 1, 0.32, 1) 0.095s;
-}
-
-[data-theme="light"] .sleepy-toggle[data-sleepy-state="waking"] .sleepy-lid {
-    transform: translate3d(0, -4.1px, 0);
-    transition: fill 0.3s cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-/* 深色模式（翻身盖被入睡） */
-[data-theme="dark"] .sleepy-ball-mover {
-    transform: translate3d(47px, 17px, 0);
-    transition: transform 0.3s cubic-bezier(0.23, 1, 0.32, 1) 0s;
-}
-
-[data-theme="dark"] .sleepy-ball {
-    transform: rotate(90deg);
-    transition: transform 0.3s cubic-bezier(0.23, 1, 0.32, 1) 0s;
-}
-
-[data-theme="dark"] .sleepy-blanket {
-    transform: translate3d(0, 0, 0);
-    transition: transform 0.3s cubic-bezier(0.23, 1, 0.32, 1) 0.025s;
-}
-
-[data-theme="dark"] .sleepy-eye-open {
-    opacity: 0;
-    transform: scaleY(0.2);
-}
-
-[data-theme="dark"] .sleepy-arc {
-    opacity: 1;
-    transform: scaleY(1);
-}
-
-[data-theme="dark"] .sleepy-eye-l .sleepy-eye-open,
-[data-theme="dark"] .sleepy-eye-l .sleepy-arc {
-    transition: transform 0.15s cubic-bezier(0.23, 1, 0.32, 1) 0.21s, opacity 0.13s ease 0.21s;
-}
-
-[data-theme="dark"] .sleepy-eye-r .sleepy-eye-open,
-[data-theme="dark"] .sleepy-eye-r .sleepy-arc {
-    transition: transform 0.15s cubic-bezier(0.23, 1, 0.32, 1) 0.3s, opacity 0.13s ease 0.3s;
-}
-
-[data-theme="dark"] .sleepy-lid {
-    transform: translate3d(0, -4.1px, 0);
-    transition: fill 0.3s cubic-bezier(0.23, 1, 0.32, 1), transform 0s linear 0.46s;
 }
 
 .github-star-btn {
@@ -2235,42 +2166,6 @@ body.is-scrolled .topbar {
     stroke-dasharray: 2 2;
 }
 
-/* ---------- 预加载 ---------- */
-.loader {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 14px;
-}
-
-.loader-mark {
-    color: var(--text);
-    font-family: var(--font-serif);
-    font-size: 36px;
-    line-height: 1;
-}
-
-.load {
-    position: relative;
-    width: 56px;
-    height: 2px;
-    overflow: hidden;
-    background: var(--border);
-}
-
-.load::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: var(--accent);
-    transform: translateX(-100%);
-    animation: loader-line 0.9s ease-in-out infinite;
-}
-
-@keyframes loader-line {
-    to { transform: translateX(100%); }
-}
-
 /* ---------- 响应式 ---------- */
 @media (max-width: 1080px) {
     .bento-hero,
@@ -2325,7 +2220,7 @@ body.is-scrolled .topbar {
     .brand-name { display: none; }
     .weather-pill { border-left: 0; padding: 0 4px 0 0; max-width: 100%; }
     .topbar-actions { gap: 4px; flex: none; }
-    .sleepy-toggle { width: 56px; height: 30px; }
+    .sleepy-toggle { width: 64px; height: 39px; }
 
     .container { margin-top: 18px; }
     .bento-desk { gap: 12px; }
@@ -2387,11 +2282,18 @@ body.is-scrolled .topbar {
 @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
 
-    *,
-    *::before,
-    *::after {
-        animation-duration: 0.01ms !important;
-        animation-iteration-count: 1 !important;
+    .np-vinyl,
+    .island-disc-btn img,
+    .np-title-text.is-scrolling,
+    .np-eq i {
+        animation: none !important;
+    }
+
+    .portal-card,
+    .portal-arrow,
+    .reel-strip,
+    .engine-glider,
+    .net-glider {
         transition-duration: 0.01ms !important;
     }
 }

@@ -120,16 +120,311 @@ function moveLiquidGlider(gliderEl, activeTab, animate = true) {
 }
 
 // ==========================================================
-// 1. 双主题切换（钻被窝开关 + 全页色彩同步平滑过渡）
+// 1. 双主题切换（240Hz 弹簧物理钻被窝开关 + 羽化光影切页）
 // ==========================================================
 const ThemeSystem = (() => {
     const KEY = 'atelier_theme';
-    let fadeTimer = null;
-    let wakingTimer = null;
+    const H = 1 / 240;
+    const TRACK_LIGHT = [212, 210, 203];
+    const TRACK_DARK = [36, 37, 43];
+    const HEAD_LIGHT = [255, 255, 255];
+    const HEAD_DARK = [232, 236, 250];
 
-    function resetEyes() {
-        const eyes = document.querySelector('#theme-toggle .sleepy-eyes');
-        if (eyes) eyes.style.transform = 'translate3d(0px, 0px, 0)';
+    let activeVT = null;
+    let fallbackTimer = null;
+    let rafId = null;
+    let lastTime = 0;
+    let accum = 0;
+
+    let btn = null;
+    let svgEl = null;
+    let trackEl = null;
+    let shadowEl = null;
+    let knobEl = null;
+    let headEl = null;
+    let eye0El = null;
+    let eye1El = null;
+    let blanketShadowEl = null;
+    let blanketBodyEl = null;
+    let blanketCuffEl = null;
+
+    let on = true;
+    let trackMix = 1;
+    let clock = 0;
+    let since = 10;
+    let bounced = true;
+    let hovered = false;
+    let hoverDur = 0;
+    let rawGx = 0;
+    let rawGy = 0;
+    let lastCx = 214;
+
+    const S = {
+        x: { v: 1, d: 0, t: 1 },
+        r: { v: 1, d: 0, t: 1 },
+        b: { v: 1, d: 0, t: 1 },
+        c: { v: 0, d: 0, t: 0 },
+        n: { v: 1, d: 0, t: 1 },
+        q: { v: 0, d: 0, t: 0 },
+        p: { v: 0, d: 0, t: 0 },
+        w: { v: 0, d: 0, t: 0 },
+        e0: { v: 0, d: 0, t: 0 },
+        e1: { v: 0, d: 0, t: 0 },
+        lx: { v: 0, d: 0, t: 0 },
+        ly: { v: 0, d: 0, t: 0 }
+    };
+
+    function clamp(v, a, b) {
+        return Math.max(a, Math.min(b, v));
+    }
+
+    function smoothstep(a, b, x) {
+        const t = clamp((x - a) / (b - a), 0, 1);
+        return t * t * (3 - 2 * t);
+    }
+
+    function mix(a, b, t) {
+        return a + (b - a) * t;
+    }
+
+    function rgb(c0, c1, t) {
+        return `rgb(${Math.round(mix(c0[0], c1[0], t))},${Math.round(mix(c0[1], c1[1], t))},${Math.round(mix(c0[2], c1[2], t))})`;
+    }
+
+    function stepSpring(s, k, c, dt) {
+        s.d += ((s.t - s.v) * k - s.d * c) * dt;
+        s.v += s.d * dt;
+    }
+
+    function buildEye(cx, cy, openness) {
+        const o = clamp(openness, 0, 1);
+        const k = smoothstep(0.02, 0.34, o);
+        const z = 1.06;
+        const hw = 6.5 + 1.7 * (1 - k);
+        const st = 8.5;
+        const pts = [];
+
+        for (let j = 0; j <= 12; j++) {
+            const a = Math.PI + (j / 12) * Math.PI;
+            const c = Math.cos(a);
+            const s = Math.sin(a);
+            const arcY = -(5.2 - 6.8 * c * c);
+            const topOpen = (-st + 6.5 * s) * (o * o) + (1 - o) * 1.5;
+            const py = arcY * (1 - k) + topOpen * k;
+            pts.push(`${(cx + hw * c * z).toFixed(2)} ${(cy + py * z).toFixed(2)}`);
+        }
+
+        for (let j = 0; j <= 12; j++) {
+            const a = (j / 12) * Math.PI;
+            const c = Math.cos(a);
+            const s = Math.sin(a);
+            const arcY = -(5.2 - 6.8 * c * c);
+            const botOpen = (st + 6.5 * s) * (0.25 + 0.75 * o);
+            const py = arcY * (1 - k) + botOpen * k;
+            pts.push(`${(cx + hw * c * z).toFixed(2)} ${(cy + py * z).toFixed(2)}`);
+        }
+
+        return {
+            d: `M${pts.join('L')}Z`,
+            sw: mix(6.8, 4.0, k).toFixed(2)
+        };
+    }
+
+    function setRestingState(isDark) {
+        on = isDark;
+        const v = isDark ? 1 : 0;
+        const eo = isDark ? 0 : 1;
+        S.x.v = S.x.t = v; S.x.d = 0;
+        S.r.v = S.r.t = v; S.r.d = 0;
+        S.b.v = S.b.t = v; S.b.d = 0;
+        S.c.v = S.c.t = 0; S.c.d = 0;
+        S.n.v = S.n.t = v; S.n.d = 0;
+        S.q.v = S.q.t = 0; S.q.d = 0;
+        S.p.v = S.p.t = 0; S.p.d = 0;
+        S.w.v = S.w.t = 0; S.w.d = 0;
+        S.e0.v = S.e0.t = eo; S.e0.d = 0;
+        S.e1.v = S.e1.t = eo; S.e1.d = 0;
+        S.lx.v = S.lx.t = 0; S.lx.d = 0;
+        S.ly.v = S.ly.t = 0; S.ly.d = 0;
+        trackMix = v;
+        since = 10;
+        bounced = true;
+    }
+
+    function triggerSleepySwitch(nextOn) {
+        on = nextOn;
+        if (reducedMotion.matches) {
+            setRestingState(nextOn);
+            renderFrame();
+            return;
+        }
+        since = 0;
+        bounced = false;
+        S.x.t = nextOn ? 1 : 0;
+        S.r.t = nextOn ? 1 : 0;
+        S.n.t = nextOn ? 1 : 0;
+        if (!nextOn) {
+            S.b.t = 0;
+        }
+        ensureLoop();
+    }
+
+    function stepSub() {
+        clock += H;
+        since += H;
+        hoverDur = hovered ? hoverDur + H : 0;
+
+        const reduce = reducedMotion.matches;
+        const peeking = on && hovered && hoverDur > 0.10 && since > 0.9 && !reduce;
+
+        if (on) {
+            if (since >= 0.07) S.b.t = 1;
+            if (since > 0.06) trackMix = Math.min(1, trackMix + H / 0.22);
+            S.e0.t = since < 0.20 ? 0.62 : 0;
+            S.e1.t = since < 0.32 ? 0.62 : (peeking ? 0.56 : 0);
+        } else {
+            S.b.t = 0;
+            if (since > 0.08) trackMix = Math.max(0, trackMix - H / 0.22);
+            const ph = clock % 3.7;
+            const blinking = !reduce && since > 1.6 && ph > 3.56;
+            S.e0.t = since < 0.80 ? 0.52 : (blinking ? 0 : 1);
+            S.e1.t = since < 0.24 ? 0.56 : (since < 1.00 ? 0.40 : (blinking ? 0 : 1));
+        }
+
+        const gazeActive = (!on && since > 0.5) || peeking;
+        if (gazeActive && !reduce) {
+            const a = -S.r.v * (82 * Math.PI / 180);
+            const ca = Math.cos(a);
+            const sa = Math.sin(a);
+            S.lx.t = rawGx * ca - rawGy * sa;
+            S.ly.t = rawGx * sa + rawGy * ca;
+        } else {
+            S.lx.t = 0;
+            S.ly.t = 0;
+        }
+
+        S.c.t = clamp(S.b.d * 4, -34, 15);
+
+        stepSpring(S.x, 270, 23, H);
+        stepSpring(S.r, 210, 17, H);
+        stepSpring(S.b, on ? 210 : 360, on ? 25 : 34, H);
+        stepSpring(S.c, 240, 17, H);
+        stepSpring(S.n, 60, 16, H);
+        stepSpring(S.q, 700, 38, H);
+        stepSpring(S.p, 520, 26, H);
+        stepSpring(S.w, 420, 17, H);
+        stepSpring(S.e0, 520, 42, H);
+        stepSpring(S.e1, 520, 42, H);
+        stepSpring(S.lx, 170, 22, H);
+        stepSpring(S.ly, 170, 22, H);
+
+        if (!reduce && !bounced && since < 1.0) {
+            if (on && S.x.v > 1) {
+                bounced = true;
+                S.w.d += Math.min(1, Math.abs(S.x.d) / 5) * 75;
+            } else if (!on && S.x.v < 0) {
+                bounced = true;
+                S.w.d -= Math.min(1, Math.abs(S.x.d) / 5) * 75;
+            }
+        }
+    }
+
+    function renderFrame() {
+        if (!svgEl) return;
+
+        const br = reducedMotion.matches ? 0 : Math.sin(clock * 2.3);
+        const zBr = clamp(S.b.v, 0, 1) * (on ? 1 : 0);
+
+        const vel = clamp(Math.abs(S.x.d) / 8, 0, 1);
+        const over = on ? Math.max(0, S.x.v - 1) : Math.max(0, -S.x.v);
+        const sq = since < 1.0 ? clamp(over * 1.5, 0, 0.16) : 0;
+        const pr = S.q.v * 0.085 * (1 - vel);
+        const g = 1 + 0.010 * br * zBr;
+        const sx = ((1 + 0.11 * vel) * (1 - sq) + pr) * g;
+        const sy = ((1 - 0.07 * vel) * (1 + sq * 0.45) - pr * 0.35) * g;
+
+        const rawX = mix(82, 214, S.x.v);
+        const cx = clamp(rawX, 12 + 70 * sx, 284 - 70 * sx);
+        lastCx = cx;
+        const rot = S.r.v * 82 + br * 1.4 * zBr;
+
+        if (trackEl) trackEl.setAttribute('fill', rgb(TRACK_LIGHT, TRACK_DARK, smoothstep(0, 1, trackMix)));
+        if (headEl) headEl.setAttribute('fill', rgb(HEAD_LIGHT, HEAD_DARK, clamp(S.n.v, 0, 1)));
+        if (shadowEl) shadowEl.setAttribute('cx', cx.toFixed(2));
+        if (knobEl) {
+            knobEl.setAttribute(
+                'transform',
+                `translate(${cx.toFixed(2)} 82) scale(${sx.toFixed(4)} ${sy.toFixed(4)}) rotate(${rot.toFixed(2)})`
+            );
+        }
+
+        const eyeCy = -6 - 12 * clamp(S.r.v, 0, 1) + S.ly.v * 8;
+        const eyeGx = S.lx.v * 10;
+        if (eye0El) {
+            const p0 = buildEye(-24 + eyeGx, eyeCy, S.e0.v);
+            eye0El.setAttribute('d', p0.d);
+            eye0El.setAttribute('stroke-width', p0.sw);
+        }
+        if (eye1El) {
+            const p1 = buildEye(24 + eyeGx, eyeCy, S.e1.v);
+            eye1El.setAttribute('d', p1.d);
+            eye1El.setAttribute('stroke-width', p1.sw);
+        }
+
+        const e = mix(-88, 146, S.b.v) + br * 3.5 * zBr;
+        const c = 20 + S.c.v + br * 3 * zBr;
+        if (blanketShadowEl) {
+            blanketShadowEl.setAttribute(
+                'd',
+                `M ${(e + 29).toFixed(2)} -12 Q ${(e + 29 + 2 * c).toFixed(2)} 82 ${(e + 29).toFixed(2)} 176 H -140 V -12 Z`
+            );
+        }
+        if (blanketBodyEl) {
+            blanketBodyEl.setAttribute(
+                'd',
+                `M ${e.toFixed(2)} -12 Q ${(e + 2 * c).toFixed(2)} 82 ${e.toFixed(2)} 176 H -140 V -12 Z`
+            );
+        }
+        if (blanketCuffEl) {
+            blanketCuffEl.setAttribute(
+                'd',
+                `M ${(e + 20).toFixed(2)} -12 Q ${(e + 20 + 2 * c).toFixed(2)} 82 ${(e + 20).toFixed(2)} 176 L ${e.toFixed(2)} 176 Q ${(e + 2 * c).toFixed(2)} 82 ${e.toFixed(2)} -12 Z`
+            );
+        }
+
+        const pScale = 1 - 0.022 * S.p.v;
+        svgEl.style.transform = `translate3d(${S.w.v.toFixed(2)}px, 0, 0) rotate(${(S.w.v * 0.55).toFixed(2)}deg) scale(${pScale.toFixed(4)})`;
+    }
+
+    function tick(now) {
+        if (document.hidden) {
+            rafId = null;
+            return;
+        }
+        if (!lastTime) lastTime = now;
+        const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+        lastTime = now;
+        accum += dt;
+
+        while (accum >= H) {
+            stepSub();
+            accum -= H;
+        }
+
+        renderFrame();
+
+        if (!reducedMotion.matches) {
+            rafId = requestAnimationFrame(tick);
+        } else {
+            rafId = null;
+        }
+    }
+
+    function ensureLoop() {
+        if (rafId || document.hidden || reducedMotion.matches) return;
+        lastTime = performance.now();
+        accum = 0;
+        rafId = requestAnimationFrame(tick);
     }
 
     function applyTheme(theme) {
@@ -138,7 +433,6 @@ const ThemeSystem = (() => {
         writeStorage(KEY, theme);
         const meta = document.querySelector('meta[name="theme-color"]');
         if (meta) meta.setAttribute('content', theme === 'light' ? '#f5f4f0' : '#0c0c0e');
-        const btn = document.getElementById('theme-toggle');
         if (btn) {
             const isDark = theme === 'dark';
             btn.setAttribute('aria-checked', String(isDark));
@@ -146,117 +440,154 @@ const ThemeSystem = (() => {
         }
     }
 
-    function toggle() {
+    function toggle(originEvent) {
         const root = document.documentElement;
-        const btn = document.getElementById('theme-toggle');
         const current = root.dataset.theme === 'light' ? 'light' : 'dark';
         const next = current === 'light' ? 'dark' : 'light';
 
-        if (fadeTimer) {
-            clearTimeout(fadeTimer);
-            fadeTimer = null;
-        }
-        if (wakingTimer) {
-            clearTimeout(wakingTimer);
-            wakingTimer = null;
+        let x = window.innerWidth / 2;
+        let y = 30;
+        if (btn) {
+            const rect = btn.getBoundingClientRect();
+            x = rect.left + rect.width / 2;
+            y = rect.top + rect.height / 2;
+        } else if (originEvent && typeof originEvent.clientX === 'number' && originEvent.clientX > 0) {
+            x = originEvent.clientX;
+            y = originEvent.clientY;
         }
 
-        resetEyes();
+        const maxRadius = Math.hypot(
+            Math.max(x, window.innerWidth - x),
+            Math.max(y, window.innerHeight - y)
+        );
 
-        if (reducedMotion.matches) {
-            if (btn) delete btn.dataset.sleepyState;
-            delete root.dataset.themeTransition;
-            applyTheme(next);
+        triggerSleepySwitch(next === 'dark');
+
+        if (document.startViewTransition && !reducedMotion.matches) {
+            if (activeVT) {
+                try { activeVT.skipTransition(); } catch { /* ignore */ }
+                activeVT = null;
+            }
+            if (fallbackTimer) {
+                clearTimeout(fallbackTimer);
+                fallbackTimer = null;
+                delete root.dataset.themeFallback;
+            }
+
+            root.style.setProperty('--vt-x', `${x.toFixed(1)}px`);
+            root.style.setProperty('--vt-y', `${y.toFixed(1)}px`);
+            root.style.setProperty('--vt-end', `${Math.ceil(maxRadius + 280)}px`);
+            root.dataset.themeTransition = 'true';
+
+            const vt = document.startViewTransition(() => {
+                applyTheme(next);
+            });
+            activeVT = vt;
+
+            vt.finished.finally(() => {
+                if (activeVT === vt) {
+                    activeVT = null;
+                    delete root.dataset.themeTransition;
+                }
+            });
             return;
         }
 
-        root.dataset.themeTransition = 'true';
-
-        if (btn) {
-            if (next === 'light') {
-                btn.dataset.sleepyState = 'waking';
-                wakingTimer = setTimeout(() => {
-                    delete btn.dataset.sleepyState;
-                    wakingTimer = null;
-                }, 540);
-            } else {
-                delete btn.dataset.sleepyState;
-            }
-        }
-
+        if (fallbackTimer) clearTimeout(fallbackTimer);
+        root.dataset.themeFallback = 'true';
+        void root.offsetWidth;
         applyTheme(next);
-
-        fadeTimer = setTimeout(() => {
-            delete root.dataset.themeTransition;
-            fadeTimer = null;
-        }, 350);
+        fallbackTimer = setTimeout(() => {
+            delete root.dataset.themeFallback;
+            fallbackTimer = null;
+        }, 520);
     }
 
-    function initEyeGlance(btn) {
-        const eyesEl = btn && btn.querySelector('.sleepy-eyes');
-        if (!btn || !eyesEl) return;
+    function bindInteractions() {
+        if (!btn) return;
 
-        let pointerX = 0;
-        let pointerY = 0;
-        let rafId = null;
-        let isGlancing = false;
+        btn.addEventListener('click', toggle);
 
-        function clearGlance() {
-            if (!isGlancing) return;
-            isGlancing = false;
-            eyesEl.style.transform = 'translate3d(0px, 0px, 0)';
-        }
+        btn.addEventListener('pointerdown', () => {
+            S.p.t = 1;
+            S.q.t = 1;
+            ensureLoop();
+        });
 
-        function updateGlance() {
-            rafId = null;
-            if (!hoverCapable.matches || reducedMotion.matches || document.hidden) {
-                clearGlance();
-                return;
-            }
-            if (document.documentElement.dataset.theme !== 'light' || btn.dataset.sleepyState === 'waking') {
-                clearGlance();
-                return;
-            }
+        const releasePress = () => {
+            S.p.t = 0;
+            S.q.t = 0;
+        };
 
-            const rect = btn.getBoundingClientRect();
-            const cx = rect.left + rect.width * (17 / 64);
-            const cy = rect.top + rect.height * 0.5;
-            const dx = pointerX - cx;
-            const dy = pointerY - cy;
-            const dist = Math.hypot(dx, dy);
+        btn.addEventListener('pointerup', releasePress);
+        btn.addEventListener('pointercancel', releasePress);
 
-            if (dist > 1 && dist < 180) {
-                const falloff = 1 - Math.max(0, (dist - 90) / 90);
-                const nearRamp = Math.min(1, dist / 22);
-                const strength = falloff * nearRamp;
-                const gx = (dx / dist) * 1.85 * strength;
-                const gy = (dy / dist) * 1.35 * strength;
-                isGlancing = true;
-                eyesEl.style.transform = `translate3d(${gx.toFixed(2)}px, ${gy.toFixed(2)}px, 0)`;
-            } else {
-                clearGlance();
-            }
-        }
+        btn.addEventListener('pointerenter', () => {
+            if (!hoverCapable.matches) return;
+            hovered = true;
+            ensureLoop();
+        });
+
+        btn.addEventListener('pointerleave', () => {
+            hovered = false;
+            releasePress();
+        });
 
         document.addEventListener('pointermove', e => {
             if (!hoverCapable.matches || reducedMotion.matches || document.hidden) return;
-            pointerX = e.clientX;
-            pointerY = e.clientY;
-            if (!rafId) rafId = requestAnimationFrame(updateGlance);
+            const rect = btn.getBoundingClientRect();
+            const innerW = Math.max(1, rect.width - 8);
+            const ballX = rect.left + 4 + innerW * (lastCx / 296);
+            const ballY = rect.top + rect.height * 0.5;
+            rawGx = clamp((e.clientX - ballX) / 330, -1, 1);
+            rawGy = clamp((e.clientY - ballY) / 330, -1, 1);
         }, { passive: true });
 
-        document.addEventListener('pointerleave', clearGlance);
-        window.addEventListener('blur', clearGlance);
+        const clearPointer = () => {
+            rawGx = 0;
+            rawGy = 0;
+            hovered = false;
+            releasePress();
+        };
+
+        document.addEventListener('pointerleave', clearPointer);
+        window.addEventListener('blur', clearPointer);
+
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) ensureLoop();
+        });
+
+        onMediaChange(reducedMotion, () => {
+            if (reducedMotion.matches) {
+                setRestingState(on);
+                renderFrame();
+            } else {
+                ensureLoop();
+            }
+        });
     }
 
     function init() {
+        btn = document.getElementById('theme-toggle');
+        if (btn) {
+            svgEl = btn.querySelector('.sleepy-svg');
+            trackEl = btn.querySelector('.sleepy-track');
+            shadowEl = btn.querySelector('.sleepy-shadow');
+            knobEl = btn.querySelector('.sleepy-knob');
+            headEl = btn.querySelector('.sleepy-head');
+            eye0El = btn.querySelector('.sleepy-eye-0');
+            eye1El = btn.querySelector('.sleepy-eye-1');
+            blanketShadowEl = btn.querySelector('.sleepy-blanket-shadow');
+            blanketBodyEl = btn.querySelector('.sleepy-blanket-body');
+            blanketCuffEl = btn.querySelector('.sleepy-blanket-cuff');
+        }
+
         const saved = readStorage(KEY, 'dark') === 'light' ? 'light' : 'dark';
         applyTheme(saved);
-        const btn = document.getElementById('theme-toggle');
-        if (btn) {
-            btn.addEventListener('click', toggle);
-            initEyeGlance(btn);
-        }
+        setRestingState(saved === 'dark');
+        renderFrame();
+        bindInteractions();
+        ensureLoop();
     }
 
     return { init, toggle };
@@ -2615,7 +2946,7 @@ function dismissPreloader() {
     const loader = document.getElementById('preloader');
     if (!loader || loader.classList.contains('hidden')) return;
     loader.classList.add('hidden');
-    setTimeout(() => { loader.style.display = 'none'; }, 400);
+    setTimeout(() => { loader.style.display = 'none'; }, 320);
 }
 
 if (document.readyState === 'loading') {

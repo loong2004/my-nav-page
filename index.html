@@ -32,12 +32,12 @@
     <link rel="preconnect" href="https://api.injahow.cn">
     <link rel="preconnect" href="https://github-contributions-api.jogruber.de">
 
+    <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/plus-jakarta-sans@5/index.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/instrument-serif@5/400.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/instrument-serif@5/400-italic.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/jetbrains-mono@5/index.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/noto-sans-sc@5/index.css">
-    <link rel="stylesheet" href="style.css">
     <link rel="icon" href="./avatar.jpg">
 
     <style>
@@ -54,23 +54,184 @@
         }
 
         #preloader {
+            --pl-bg: #0c0c0e;
+            --pl-card: #141416;
+            --pl-border: #25252a;
+            --pl-shadow: 0 20px 48px rgba(0, 0, 0, 0.48);
+            --pl-socket: #202127;
+            --pl-socket-rim: #2d2e36;
+            --pl-face: #eef1fa;
+            --pl-text: #f2f1ed;
+            --pl-muted: #6c6b67;
+            --pl-track: #232329;
+            --pl-accent: #8197ff;
             position: fixed;
             inset: 0;
             z-index: 9999;
             display: grid;
             place-items: center;
-            background: var(--bg, #0c0c0e);
-            transition: opacity 0.35s ease, visibility 0.35s ease;
+            background: var(--pl-bg);
+            color: var(--pl-text);
+            transition: opacity 0.28s cubic-bezier(0.23, 1, 0.32, 1), visibility 0.28s ease;
         }
 
         html[data-theme="light"] #preloader {
-            background: #f5f4f0;
+            --pl-bg: #f5f4f0;
+            --pl-card: #ffffff;
+            --pl-border: #e6e3dc;
+            --pl-shadow: 0 18px 42px rgba(30, 26, 18, 0.08);
+            --pl-socket: #e7e5de;
+            --pl-socket-rim: #d6d3ca;
+            --pl-face: #ffffff;
+            --pl-text: #15140f;
+            --pl-muted: #8f8b81;
+            --pl-track: #e9e7e1;
+            --pl-accent: #2f4be0;
+        }
+
+        .pl-card {
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+            width: 232px;
+            padding: 24px 22px 18px;
+            border: 1px solid var(--pl-border);
+            border-radius: 18px;
+            background: var(--pl-card);
+            box-shadow: var(--pl-shadow);
+            transition: transform 0.28s cubic-bezier(0.23, 1, 0.32, 1), opacity 0.24s ease;
+        }
+
+        .pl-avatar {
+            display: block;
+            width: 60px;
+            height: 60px;
+            overflow: visible;
+        }
+
+        .pl-socket { fill: var(--pl-socket); }
+        .pl-socket-rim { stroke: var(--pl-socket-rim); stroke-width: 1; }
+        .pl-head { fill: var(--pl-face); }
+        .pl-eye { fill: #16171a; }
+
+        .pl-mochi {
+            transform-box: view-box;
+            transform-origin: 32px 32px;
+            animation: pl-head-watch 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+        }
+
+        .pl-eyes {
+            transform-box: view-box;
+            transform-origin: 32px 31px;
+            animation: pl-eye-watch 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+        }
+
+        .pl-info {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            font-family: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
+            line-height: 1;
+        }
+
+        .pl-brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--pl-text);
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.18em;
+        }
+
+        .pl-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--pl-accent);
+            animation: pl-pulse 1.4s ease-in-out infinite;
+        }
+
+        .pl-status {
+            color: var(--pl-muted);
+            font-size: 10px;
+            font-weight: 500;
+            letter-spacing: 0.12em;
+        }
+
+        .pl-track {
+            position: relative;
+            width: 100%;
+            height: 4px;
+            overflow: hidden;
+            border-radius: 999px;
+            background: var(--pl-track);
+        }
+
+        .pl-bar {
+            display: block;
+            width: 42%;
+            height: 100%;
+            border-radius: 999px;
+            background: var(--pl-accent);
+            will-change: transform;
+            animation: pl-shuttle 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
         }
 
         #preloader.hidden {
             visibility: hidden;
             opacity: 0;
             pointer-events: none;
+        }
+
+        #preloader.hidden .pl-card {
+            opacity: 0;
+            transform: scale(0.965);
+        }
+
+        #preloader.hidden .pl-bar {
+            width: 100%;
+            transform: none;
+            animation: none;
+        }
+
+        @keyframes pl-shuttle {
+            0%, 100% { transform: translate3d(0%, 0, 0); }
+            50% { transform: translate3d(138%, 0, 0); }
+        }
+
+        @keyframes pl-head-watch {
+            0%, 100% { transform: translate(0px, 0px) rotate(-4deg); }
+            25%, 75% { transform: translate(0px, -0.8px) rotate(0deg); }
+            50% { transform: translate(0px, 0px) rotate(4deg); }
+        }
+
+        @keyframes pl-eye-watch {
+            0%, 100% { transform: translate(-3.3px, 2.3px) scaleY(1); }
+            50% { transform: translate(3.3px, 2.3px) scaleY(1); }
+            76% { transform: translate(-0.8px, 2.3px) scaleY(1); }
+            80% { transform: translate(-1.4px, 2.3px) scaleY(0.14); }
+            84% { transform: translate(-2px, 2.3px) scaleY(1); }
+        }
+
+        @keyframes pl-pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.4; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .pl-mochi,
+            .pl-eyes {
+                animation: none;
+            }
+
+            .pl-bar {
+                width: 100%;
+                animation: pl-pulse 1.6s ease-in-out infinite;
+            }
         }
     </style>
 </head>
@@ -118,9 +279,26 @@
         </defs>
     </svg>
     <div id="preloader" aria-hidden="true">
-        <div class="loader">
-            <span class="loader-mark">L</span>
-            <span class="load"></span>
+        <div class="pl-card">
+            <svg class="pl-avatar" viewBox="0 0 64 64">
+                <circle class="pl-socket" cx="32" cy="32" r="30" />
+                <circle class="pl-socket-rim" cx="32" cy="32" r="29.5" fill="none" />
+                <ellipse cx="32" cy="35.5" rx="20.5" ry="19.5" fill="#000" opacity="0.13" />
+                <g class="pl-mochi">
+                    <circle class="pl-head" cx="32" cy="32" r="21" />
+                    <g class="pl-eyes">
+                        <rect class="pl-eye" x="24.8" y="26.3" width="4.4" height="9.4" rx="2.2" />
+                        <rect class="pl-eye" x="34.8" y="26.3" width="4.4" height="9.4" rx="2.2" />
+                    </g>
+                </g>
+            </svg>
+            <div class="pl-info">
+                <span class="pl-brand"><i class="pl-dot"></i>LOONG</span>
+                <span class="pl-status">LOADING</span>
+            </div>
+            <div class="pl-track">
+                <span class="pl-bar"></span>
+            </div>
         </div>
     </div>
 
@@ -142,45 +320,25 @@
 
             <div class="topbar-actions">
                 <button id="theme-toggle" class="sleepy-toggle" type="button" role="switch" aria-checked="true" aria-label="深色模式" title="已开启深色模式（点击切换浅色）">
-                    <svg class="sleepy-svg" viewBox="0 0 64 34" aria-hidden="true">
+                    <svg class="sleepy-svg" viewBox="0 0 296 164" aria-hidden="true">
                         <defs>
                             <clipPath id="sleepy-pill-clip">
-                                <rect x="0" y="0" width="64" height="34" rx="17" />
-                            </clipPath>
-                            <clipPath id="sleepy-eye-clip">
-                                <rect x="-1.6" y="-3.2" width="3.2" height="6.4" rx="1.6" />
+                                <rect width="296" height="164" rx="82" />
                             </clipPath>
                         </defs>
+                        <rect class="sleepy-track" width="296" height="164" rx="82" fill="#24252b" />
                         <g clip-path="url(#sleepy-pill-clip)">
-                            <rect class="sleepy-track" x="0" y="0" width="64" height="34" rx="17" />
-                            <g class="sleepy-ball-mover">
-                                <circle class="sleepy-head-shadow" cx="0" cy="1.25" r="14" />
-                                <g class="sleepy-ball">
-                                    <circle class="sleepy-head" cx="0" cy="0" r="14" />
-                                    <g class="sleepy-eyes">
-                                        <g class="sleepy-eye sleepy-eye-l" transform="translate(-3.4 -1.4)">
-                                            <g class="sleepy-eye-open" clip-path="url(#sleepy-eye-clip)">
-                                                <rect class="sleepy-pupil" x="-1.6" y="-3.2" width="3.2" height="6.4" rx="1.6" />
-                                                <rect class="sleepy-lid" x="-2.4" y="-3.5" width="4.8" height="7" />
-                                            </g>
-                                            <path class="sleepy-arc" d="M -2.2 0.8 Q 0 -1.9 2.2 0.8" />
-                                        </g>
-                                        <g class="sleepy-eye sleepy-eye-r" transform="translate(3.4 -1.4)">
-                                            <g class="sleepy-eye-open" clip-path="url(#sleepy-eye-clip)">
-                                                <rect class="sleepy-pupil" x="-1.6" y="-3.2" width="3.2" height="6.4" rx="1.6" />
-                                                <rect class="sleepy-lid" x="-2.4" y="-3.5" width="4.8" height="7" />
-                                            </g>
-                                            <path class="sleepy-arc" d="M -2.2 0.8 Q 0 -1.9 2.2 0.8" />
-                                        </g>
-                                    </g>
-                                </g>
+                            <ellipse class="sleepy-shadow" cx="214" cy="89" rx="68" ry="66" fill="#000" opacity="0.13" />
+                            <g class="sleepy-knob" transform="translate(214 82) rotate(82)">
+                                <circle class="sleepy-head" r="70" fill="#e8ecfa" />
+                                <path class="sleepy-eye-0" fill="#17171a" stroke="#17171a" stroke-width="6.8" stroke-linejoin="round" stroke-linecap="round" />
+                                <path class="sleepy-eye-1" fill="#17171a" stroke="#17171a" stroke-width="6.8" stroke-linejoin="round" stroke-linecap="round" />
                             </g>
-                            <g class="sleepy-blanket">
-                                <path class="sleepy-blanket-cuff" d="M -6 0 L 36.5 0 Q 43.5 17 36.5 34 L -6 34 Z" />
-                                <path class="sleepy-blanket-body" d="M -6 0 L 33.2 0 Q 40.2 17 33.2 34 L -6 34 Z" />
-                            </g>
+                            <path class="sleepy-blanket-shadow" fill="#0b1f63" opacity="0.2" />
+                            <path class="sleepy-blanket-body" fill="#2f6bff" />
+                            <path class="sleepy-blanket-cuff" fill="#a9c4ff" />
                         </g>
-                        <rect class="sleepy-rim" x="0.5" y="0.5" width="63" height="33" rx="16.5" fill="none" />
+                        <rect class="sleepy-rim" x="1" y="1" width="294" height="162" rx="81" fill="none" vector-effect="non-scaling-stroke" />
                     </svg>
                 </button>
 
