@@ -120,10 +120,17 @@ function moveLiquidGlider(gliderEl, activeTab, animate = true) {
 }
 
 // ==========================================================
-// 1. 双主题切换（支持 View Transitions 圆形揭幕动画）
+// 1. 双主题切换（钻被窝开关 + 全页色彩同步平滑过渡）
 // ==========================================================
 const ThemeSystem = (() => {
     const KEY = 'atelier_theme';
+    let fadeTimer = null;
+    let wakingTimer = null;
+
+    function resetEyes() {
+        const eyes = document.querySelector('#theme-toggle .sleepy-eyes');
+        if (eyes) eyes.style.transform = 'translate3d(0px, 0px, 0)';
+    }
 
     function applyTheme(theme) {
         const root = document.documentElement;
@@ -131,68 +138,125 @@ const ThemeSystem = (() => {
         writeStorage(KEY, theme);
         const meta = document.querySelector('meta[name="theme-color"]');
         if (meta) meta.setAttribute('content', theme === 'light' ? '#f5f4f0' : '#0c0c0e');
+        const btn = document.getElementById('theme-toggle');
+        if (btn) {
+            const isDark = theme === 'dark';
+            btn.setAttribute('aria-checked', String(isDark));
+            btn.title = isDark ? '已开启深色模式（点击切换浅色）' : '已开启浅色模式（点击切换深色）';
+        }
     }
 
-    function toggle(originEvent) {
-        const current = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+    function toggle() {
+        const root = document.documentElement;
+        const btn = document.getElementById('theme-toggle');
+        const current = root.dataset.theme === 'light' ? 'light' : 'dark';
         const next = current === 'light' ? 'dark' : 'light';
 
-        const toggleBtn = document.getElementById('theme-toggle');
-        let x = window.innerWidth / 2;
-        let y = 32;
-        if (originEvent && typeof originEvent.clientX === 'number' && originEvent.clientX > 0) {
-            x = originEvent.clientX;
-            y = originEvent.clientY;
-        } else if (toggleBtn) {
-            const r = toggleBtn.getBoundingClientRect();
-            x = r.left + r.width / 2;
-            y = r.top + r.height / 2;
+        if (fadeTimer) {
+            clearTimeout(fadeTimer);
+            fadeTimer = null;
+        }
+        if (wakingTimer) {
+            clearTimeout(wakingTimer);
+            wakingTimer = null;
         }
 
-        if (!document.startViewTransition || reducedMotion.matches) {
+        resetEyes();
+
+        if (reducedMotion.matches) {
+            if (btn) delete btn.dataset.sleepyState;
+            delete root.dataset.themeTransition;
             applyTheme(next);
             return;
         }
 
-        const maxRadius = Math.hypot(
-            Math.max(x, window.innerWidth - x),
-            Math.max(y, window.innerHeight - y)
-        );
-        const root = document.documentElement;
         root.dataset.themeTransition = 'true';
 
-        const transition = document.startViewTransition(() => {
-            applyTheme(next);
-        });
+        if (btn) {
+            if (next === 'light') {
+                btn.dataset.sleepyState = 'waking';
+                wakingTimer = setTimeout(() => {
+                    delete btn.dataset.sleepyState;
+                    wakingTimer = null;
+                }, 540);
+            } else {
+                delete btn.dataset.sleepyState;
+            }
+        }
 
-        transition.ready
-            .then(() => {
-                root.animate(
-                    {
-                        clipPath: [
-                            `circle(0px at ${x}px ${y}px)`,
-                            `circle(${maxRadius}px at ${x}px ${y}px)`
-                        ]
-                    },
-                    {
-                        duration: 520,
-                        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-                        pseudoElement: '::view-transition-new(root)'
-                    }
-                );
-            })
-            .catch(() => {});
+        applyTheme(next);
 
-        transition.finished.finally(() => {
+        fadeTimer = setTimeout(() => {
             delete root.dataset.themeTransition;
-        });
+            fadeTimer = null;
+        }, 350);
+    }
+
+    function initEyeGlance(btn) {
+        const eyesEl = btn && btn.querySelector('.sleepy-eyes');
+        if (!btn || !eyesEl) return;
+
+        let pointerX = 0;
+        let pointerY = 0;
+        let rafId = null;
+        let isGlancing = false;
+
+        function clearGlance() {
+            if (!isGlancing) return;
+            isGlancing = false;
+            eyesEl.style.transform = 'translate3d(0px, 0px, 0)';
+        }
+
+        function updateGlance() {
+            rafId = null;
+            if (!hoverCapable.matches || reducedMotion.matches || document.hidden) {
+                clearGlance();
+                return;
+            }
+            if (document.documentElement.dataset.theme !== 'light' || btn.dataset.sleepyState === 'waking') {
+                clearGlance();
+                return;
+            }
+
+            const rect = btn.getBoundingClientRect();
+            const cx = rect.left + rect.width * (17 / 64);
+            const cy = rect.top + rect.height * 0.5;
+            const dx = pointerX - cx;
+            const dy = pointerY - cy;
+            const dist = Math.hypot(dx, dy);
+
+            if (dist > 1 && dist < 180) {
+                const falloff = 1 - Math.max(0, (dist - 90) / 90);
+                const nearRamp = Math.min(1, dist / 22);
+                const strength = falloff * nearRamp;
+                const gx = (dx / dist) * 1.85 * strength;
+                const gy = (dy / dist) * 1.35 * strength;
+                isGlancing = true;
+                eyesEl.style.transform = `translate3d(${gx.toFixed(2)}px, ${gy.toFixed(2)}px, 0)`;
+            } else {
+                clearGlance();
+            }
+        }
+
+        document.addEventListener('pointermove', e => {
+            if (!hoverCapable.matches || reducedMotion.matches || document.hidden) return;
+            pointerX = e.clientX;
+            pointerY = e.clientY;
+            if (!rafId) rafId = requestAnimationFrame(updateGlance);
+        }, { passive: true });
+
+        document.addEventListener('pointerleave', clearGlance);
+        window.addEventListener('blur', clearGlance);
     }
 
     function init() {
         const saved = readStorage(KEY, 'dark') === 'light' ? 'light' : 'dark';
         applyTheme(saved);
         const btn = document.getElementById('theme-toggle');
-        if (btn) btn.addEventListener('click', toggle);
+        if (btn) {
+            btn.addEventListener('click', toggle);
+            initEyeGlance(btn);
+        }
     }
 
     return { init, toggle };
@@ -388,7 +452,7 @@ function getCommands() {
         { cmd: '/news', title: '打开每日热点', sub: 'news.885123.xyz', icon: 'news', shortcut: '⌥3', run: () => window.open('https://news.885123.xyz', '_blank', 'noopener') },
         { cmd: '/play', title: '播放 / 暂停音乐', sub: '控制黑胶唱机状态', icon: 'disc', shortcut: '', run: () => deskActions.togglePlay() },
         { cmd: '/next', title: '切换下一首歌', sub: '从歌单随机或顺序切歌', icon: 'next', shortcut: '', run: () => deskActions.nextTrack() },
-        { cmd: '/theme', title: '切换曜石 / 云石主题', sub: '圆形扩散切换深浅色界面', icon: 'theme', shortcut: '', run: e => ThemeSystem.toggle(e) },
+        { cmd: '/theme', title: '切换曜石 / 云石主题', sub: '平滑渐变切换深浅色界面', icon: 'theme', shortcut: '', run: e => ThemeSystem.toggle(e) },
         { cmd: '/quote', title: '换一句一言语录', sub: '重新获取随机语录', icon: 'refresh', shortcut: '', run: () => deskActions.refreshQuote() },
         { cmd: '/ping', title: '重新探测全部节点与入口', sub: '刷新网络状态及快捷入口延迟', icon: 'radar', shortcut: '', run: () => { deskActions.rescanNetwork(); deskActions.rescanPortals(); } }
     ];
