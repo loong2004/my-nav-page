@@ -1068,15 +1068,14 @@ body.is-scrolled .topbar {
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    min-height: 168px;
-    padding: 22px 24px 24px;
-    transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.25s var(--ease);
+    gap: 22px;
+    min-height: 120px;
+    padding: 20px 24px;
+    transition: border-color 0.2s ease, box-shadow 0.25s ease, transform 0.22s var(--ease);
 }
 
-.portal-card:hover {
-    border-color: var(--accent);
-    background: var(--accent-soft);
-    transform: translateY(-2px);
+.portal-card:active {
+    transform: scale(0.988);
 }
 
 .portal-top {
@@ -1087,9 +1086,10 @@ body.is-scrolled .topbar {
 }
 
 .portal-url {
-    color: var(--text-3);
+    color: var(--text-2);
     font-family: var(--font-mono);
     font-size: 12px;
+    transition: color 0.2s ease;
 }
 
 .portal-ping {
@@ -1099,6 +1099,7 @@ body.is-scrolled .topbar {
     color: var(--text-3);
     font-family: var(--font-mono);
     font-size: 11px;
+    font-variant-numeric: tabular-nums;
 }
 
 .ping-dot {
@@ -1112,26 +1113,18 @@ body.is-scrolled .topbar {
 .portal-ping[data-ping-status="ok"] .ping-dot { background: var(--status-ok); }
 .portal-ping[data-ping-status="warn"] .ping-dot { background: var(--status-warn); }
 
-.portal-body { margin-top: 32px; }
-
-.portal-title-row {
+.portal-foot {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: 12px;
 }
 
-.portal-body h2 {
-    font-size: 24px;
-    font-weight: 700;
-    letter-spacing: -0.025em;
-    line-height: 1.2;
-}
-
-.portal-desc {
-    margin-top: 6px;
-    color: var(--text-2);
-    font-size: 13px;
+.portal-foot h2 {
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: 0;
+    line-height: 1.25;
 }
 
 .portal-arrow {
@@ -1143,14 +1136,30 @@ body.is-scrolled .topbar {
     border: 1px solid var(--border-strong);
     border-radius: 50%;
     color: var(--text-2);
-    transition: transform 0.28s var(--ease), background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+    transition: transform 0.26s var(--ease), background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
 }
 
-.portal-card:hover .portal-arrow {
-    border-color: var(--accent);
-    background: var(--accent);
-    color: var(--accent-ink);
-    transform: rotate(-45deg);
+@media (hover: hover) and (pointer: fine) {
+    .portal-card:hover {
+        border-color: var(--accent);
+        box-shadow: 0 12px 28px -14px rgba(0, 0, 0, 0.24);
+        transform: translateY(-2px);
+    }
+
+    .portal-card:hover .portal-url {
+        color: var(--text);
+    }
+
+    .portal-card:hover .portal-arrow {
+        border-color: var(--accent);
+        background: var(--accent);
+        color: var(--accent-ink);
+        transform: rotate(-45deg);
+    }
+
+    .portal-card:hover:active {
+        transform: scale(0.988);
+    }
 }
 
 /* ---------- 播放器 ---------- */
@@ -2202,7 +2211,7 @@ body.is-scrolled .topbar {
     .weather-pill { max-width: 170px; }
 
     .portal-row { grid-template-columns: 1fr; }
-    .portal-card { min-height: 140px; }
+    .portal-card { min-height: 0; gap: 16px; padding: 18px 20px; }
 
     .bento-chrono {
         grid-template-columns: 1fr;
